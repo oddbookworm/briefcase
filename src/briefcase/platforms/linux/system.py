@@ -28,6 +28,7 @@ from briefcase.platforms.linux import (
     DEBIAN,
     RHEL,
     SUSE,
+    VOID,
     DockerOpenCommand,
     LinuxMixin,
     LocalRequirementsMixin,
@@ -94,6 +95,7 @@ class LinuxSystemMixin(LinuxMixin):
             "deb": ["dpkg", "--print-architecture"],
             "rpm": ["rpm", "--eval", "%_target_cpu"],
             "pkg": ["pacman-conf", "Architecture"],
+            "xbps": ["uname", "-m"]
         }[app.packaging_format]
         try:
             return (
@@ -128,6 +130,14 @@ class LinuxSystemMixin(LinuxMixin):
             self._pkg_abi = self._build_env_abi(app)
             return self._pkg_abi
 
+    def xbps_abi(self, app: LinuxSystemAppConfig) -> str:
+        """The default ABI for xbps packaging for the target environment."""
+        try:
+            return self._xbps_abi
+        except AttributeError:
+            self._xbps_abi = self._build_env_abi(app)
+            return self._xbps_abi
+
     def distribution_filename(self, app: FinalizedAppConfig) -> str:
         app = cast(LinuxSystemAppConfig, app)
         if app.packaging_format == "deb":
@@ -161,6 +171,16 @@ class LinuxSystemMixin(LinuxMixin):
                 f"-{getattr(app, 'revision', 1)}"
                 f"-{self.pkg_abi(app)}"
                 ".pkg.tar.zst"
+            )
+        elif app.packaging_format == "xbps":
+            return (
+                f"{app.bundle_name}"
+                f"_{app.version}"
+                f"-{getattr(app, 'revision', 1)}"
+                f"~{app.target_vendor}"
+                f"-{app.target_codename}"
+                f"_{self.xbps_abi(app)}"
+                ".xbps"
             )
         else:
             raise BriefcaseCommandError(
@@ -366,7 +386,16 @@ class LinuxSystemMixin(LinuxMixin):
             system_verify = ["pacman", "-Q"]
             system_devirtualize = None
             system_installer = ["pacman", "-Syu"]
+        elif app.target_vendor_base == VOID:
+            base_system_packages = [
+                "python3-devel",
+                "make",
+            ]
+            system_verify = ["xbps-query", "-s"]
+            system_devirtualize = None
+            system_installer = ["xbps-install", "-Syu"]
         else:
+            print(f"{app.target_vendor_base = }")
             base_system_packages = None
             system_verify = None
             system_devirtualize = None
@@ -393,6 +422,7 @@ class LinuxSystemMixin(LinuxMixin):
             system_installer,
         ) = self._system_requirement_tools(app)
 
+        print(f"{system_verify = }")
         if not (system_verify and self.tools.shutil.which(system_verify[0])):
             self.console.warning("""
 *************************************************************************

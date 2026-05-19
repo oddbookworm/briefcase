@@ -25,6 +25,7 @@ DEBIAN = "debian"
 RHEL = "rhel"
 ARCH = "arch"
 SUSE = "suse"
+VOID = "void"
 
 
 def parse_freedesktop_os_release(content):
@@ -60,6 +61,7 @@ def parse_freedesktop_os_release(content):
                 f"Line {line_number}: {line!r}"
             )
 
+    print(f"{values = }")
     return values
 
 
@@ -113,7 +115,7 @@ class LinuxMixin(_MixinBase):
                 else:
                     codename = freedesktop_info["VERSION_ID"].split(".")[0]
             except KeyError:
-                # Manjaro doesn't have a VERSION_ID key
+                # Manjaro/Void don't have a VERSION_ID key
                 codename = "rolling"
 
         # Process the vendor_base from the vendor.
@@ -126,6 +128,8 @@ class LinuxMixin(_MixinBase):
             vendor_base = ARCH
         elif vendor == SUSE or SUSE in id_like:
             vendor_base = SUSE
+        elif vendor == VOID or VOID in id_like:
+            vendor_base = VOID
         else:
             vendor_base = None
 
