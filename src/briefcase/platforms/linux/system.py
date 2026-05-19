@@ -95,7 +95,7 @@ class LinuxSystemMixin(LinuxMixin):
             "deb": ["dpkg", "--print-architecture"],
             "rpm": ["rpm", "--eval", "%_target_cpu"],
             "pkg": ["pacman-conf", "Architecture"],
-            "xbps": ["uname", "-m"]
+            "xbps": ["uname", "-m"],
         }[app.packaging_format]
         try:
             return (
@@ -395,7 +395,6 @@ class LinuxSystemMixin(LinuxMixin):
             system_devirtualize = None
             system_installer = ["xbps-install", "-Syu"]
         else:
-            print(f"{app.target_vendor_base = }")
             base_system_packages = None
             system_verify = None
             system_devirtualize = None
@@ -422,7 +421,6 @@ class LinuxSystemMixin(LinuxMixin):
             system_installer,
         ) = self._system_requirement_tools(app)
 
-        print(f"{system_verify = }")
         if not (system_verify and self.tools.shutil.which(system_verify[0])):
             self.console.warning("""
 *************************************************************************
@@ -1072,6 +1070,7 @@ class LinuxSystemPackageCommand(LinuxSystemDockerMixin, PackageCommand):
             "deb": ("dpkg", "dpkg-deb", "dpkg-dev"),
             "rpm": ("rpm-build", "rpmbuild", "rpm-build"),
             "pkg": ("makepkg", "makepkg", "pacman"),
+            "xbps": (),
         }[app.packaging_format]
 
         if not self.tools.shutil.which(executable_name):
@@ -1086,6 +1085,10 @@ class LinuxSystemPackageCommand(LinuxSystemDockerMixin, PackageCommand):
                     f"Install this first to package the {app.packaging_format}."
                 )
 
+    def clone_tool_repo(self, repo_name: str):
+        # repo = self.tools.git.Repo(repo_name)
+        ...
+
     def verify_app_tools(self, app: FinalizedAppConfig):
         app = cast(LinuxSystemAppConfig, app)
         super().verify_app_tools(app)
@@ -1096,6 +1099,7 @@ class LinuxSystemPackageCommand(LinuxSystemDockerMixin, PackageCommand):
                 RHEL: "rpm",
                 ARCH: "pkg",
                 SUSE: "rpm",
+                VOID: "xbps",
             }.get(app.target_vendor_base)
 
         if app.packaging_format is None:
@@ -1107,6 +1111,9 @@ class LinuxSystemPackageCommand(LinuxSystemDockerMixin, PackageCommand):
 
         if not self.use_docker:
             self._verify_packaging_tools(app)
+
+        if app.packaging_format == "xbps":
+            ...
 
     def package_app(self, app: FinalizedAppConfig, **kwargs):
         app = cast(LinuxSystemAppConfig, app)
